@@ -1,203 +1,141 @@
-import { useState } from 'react';
-import { users } from '../data/mockData';
-import { Badge, Avatar, SearchBar, Button, Card, PageHeader, Icon, StatRow } from '../components/ui';
+import { useEffect, useState } from 'react';
+import { supabase } from '../lib/supabase';
+
+type ProfileRow = {
+  id: string;
+  full_name: string;
+  email: string;
+  role: string;
+  created_at: string;
+  identity_verified: boolean;
+  account_status: 'ACTIVE' | 'SUSPENDED';
+};
+
+const pageSize = 25;
 
 export default function Users() {
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [selected, setSelected] = useState<string | null>(null);
-  const [bulkSelected, setBulkSelected] = useState<string[]>([]);
+  const [page, setPage] = useState(0);
+  const [rows, setRows] = useState<ProfileRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [workingId, setWorkingId] = useState('');
 
-  const filtered = users.filter(u => {
-    const matchSearch = u.name.toLowerCase().includes(search.toLowerCase()) ||
-      u.email.toLowerCase().includes(search.toLowerCase()) ||
-      u.id.toLowerCase().includes(search.toLowerCase());
-    const matchStatus = statusFilter === 'all' || u.status === statusFilter;
-    return matchSearch && matchStatus;
-  });
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      if (!supabase) return;
+      setLoading(true);
+      const escaped = search.trim().replace(/[\\%_]/g, '\\$&');
+      let query = supabase.from('profiles')
+        .select('id, full_name, email, role, created_at, identity_verified, account_status', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .range(page * pageSize, (page + 1) * pageSize - 1);
+      if (escaped) {
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(search.trim())) {
+          query = query.eq('id', search.trim());
+        } else if (search.includes('@')) {
+          query = query.ilike('email', `%${escaped}%`);
+        } else {
+          query = query.ilike('full_name', `%${escaped}%`);
+        }
+      }
+      const { data, count, error } = await query;
+      if (!active) return;
+      if (error) {
+        setRows([]);
+        setTotal(0);
+        setErrorMessage(error.message);
+      } else {
+        setRows((data ?? []) as ProfileRow[]);
+        setTotal(count ?? 0);
+        setErrorMessage('');
+      }
+      setLoading(false);
+    };
+    void load();
+    return () => { active = false; };
+  }, [page, search, refreshKey]);
 
-  const selectedUser = users.find(u => u.id === selected);
-
-  const toggleBulk = (id: string) => {
-    setBulkSelected(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+  const setAccountStatus = async (profile: ProfileRow, status: 'ACTIVE' | 'SUSPENDED') => {
+    if (!supabase) return;
+    const reason = reasons[profile.id]?.trim() ?? '';
+    if (reason.length < 3) {
+      setErrorMessage('A reason of at least three characters is required for account status changes.');
+      return;
+    }
+    setWorkingId(profile.id);
+    setErrorMessage('');
+    const { error } = await supabase.rpc('admin_set_account_status', {
+      p_user_id: profile.id,
+      p_status: status,
+      p_reason: reason,
+    });
+    if (error) {
+      setErrorMessage(`Account status update failed: ${error.message}`);
+    } else {
+      setReasons((current) => ({ ...current, [profile.id]: '' }));
+      setRefreshKey((value) => value + 1);
+    }
+    setWorkingId('');
   };
 
   return (
-    <div className="p-6 animate-fade-in flex gap-4 h-full min-h-0">
-      {/* Main table panel */}
-      <div className="flex-1 min-w-0 flex flex-col gap-4">
-        <PageHeader
-          title="User Management"
-          subtitle={`${users.length.toLocaleString()} total users · ${users.filter(u => u.status === 'active').length} active`}
-          actions={
-            <>
-              <Button variant="secondary"><Icon name="download" className="w-3.5 h-3.5 inline mr-1" />Export</Button>
-              <Button variant="primary"><Icon name="plus" className="w-3.5 h-3.5 inline mr-1" />Invite User</Button>
-            </>
-          }
-        />
-
-        {/* Filters */}
-        <Card>
-          <div className="p-4 flex flex-wrap gap-3 border-b border-slate-100">
-            <div className="flex-1 min-w-48">
-              <SearchBar placeholder="Search users…" value={search} onChange={setSearch} />
-            </div>
-            <div className="flex gap-2">
-              {['all', 'active', 'suspended', 'flagged', 'under_review'].map(s => (
-                <button
-                  key={s}
-                  onClick={() => setStatusFilter(s)}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                    statusFilter === s ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  {s === 'all' ? 'All Users' : s.replace(/_/g, ' ')}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {bulkSelected.length > 0 && (
-            <div className="px-4 py-2.5 bg-blue-50 border-b border-blue-100 flex items-center gap-3">
-              <span className="text-xs font-semibold text-blue-700">{bulkSelected.length} selected</span>
-              <Button variant="warning" size="xs">Suspend</Button>
-              <Button variant="danger" size="xs">Ban</Button>
-              <Button variant="secondary" size="xs">Send Notification</Button>
-              <button onClick={() => setBulkSelected([])} className="ml-auto text-xs text-slate-500 hover:text-slate-700 cursor-pointer">Clear</button>
-            </div>
-          )}
-
-          <div className="overflow-x-auto">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th className="w-10"><input type="checkbox" className="rounded" onChange={e => e.target.checked ? setBulkSelected(filtered.map(u => u.id)) : setBulkSelected([])} /></th>
-                  <th>User</th>
-                  <th>Location</th>
-                  <th>Joined</th>
-                  <th>Trips</th>
-                  <th>Trust Score</th>
-                  <th>Status</th>
-                  <th>Verified</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map(u => (
-                  <tr
-                    key={u.id}
-                    className={`cursor-pointer ${selected === u.id ? 'bg-blue-50' : ''}`}
-                    onClick={() => setSelected(selected === u.id ? null : u.id)}
-                  >
-                    <td onClick={e => e.stopPropagation()}>
-                      <input type="checkbox" className="rounded" checked={bulkSelected.includes(u.id)} onChange={() => toggleBulk(u.id)} />
-                    </td>
-                    <td>
-                      <div className="flex items-center gap-3">
-                        <Avatar initials={u.avatar} size="sm" />
-                        <div>
-                          <div className="font-semibold text-slate-900 text-sm">{u.name}</div>
-                          <div className="text-xs text-slate-400">{u.email}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="text-slate-600">{u.location}</td>
-                    <td className="text-slate-600 tabular">{u.joined}</td>
-                    <td className="tabular font-semibold text-slate-900">{u.trips}</td>
-                    <td>
-                      <div className="flex items-center gap-2">
-                        <div className="flex-1 bg-slate-100 rounded-full h-1.5 w-16">
-                          <div
-                            className={`h-1.5 rounded-full ${u.trustScore >= 85 ? 'bg-emerald-500' : u.trustScore >= 65 ? 'bg-amber-500' : 'bg-red-500'}`}
-                            style={{ width: `${u.trustScore}%` }}
-                          />
-                        </div>
-                        <span className="tabular text-xs font-bold text-slate-700">{u.trustScore}</span>
-                      </div>
-                    </td>
-                    <td><Badge status={u.status} /></td>
-                    <td>
-                      {u.verified
-                        ? <span className="text-emerald-600 flex items-center gap-1 text-xs"><Icon name="check" className="w-3.5 h-3.5" />Verified</span>
-                        : <span className="text-slate-400 text-xs">—</span>}
-                    </td>
-                    <td onClick={e => e.stopPropagation()}>
-                      <button className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer rounded">
-                        <Icon name="more-horizontal" className="w-4 h-4" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="px-4 py-3 border-t border-slate-100 flex items-center justify-between">
-            <span className="text-xs text-slate-500">{filtered.length} results</span>
-            <div className="flex gap-1">
-              {[1, 2, 3].map(p => (
-                <button key={p} className={`w-7 h-7 text-xs rounded ${p === 1 ? 'bg-slate-900 text-white' : 'text-slate-500 hover:bg-slate-100'} cursor-pointer`}>{p}</button>
-              ))}
-            </div>
-          </div>
-        </Card>
-      </div>
-
-      {/* User detail panel */}
-      {selectedUser && (
-        <div className="w-80 shrink-0 space-y-4 overflow-y-auto animate-fade-in">
-          <Card className="p-5">
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">User Profile</span>
-              <button onClick={() => setSelected(null)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
-                <Icon name="x" className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="flex flex-col items-center text-center mb-4">
-              <Avatar initials={selectedUser.avatar} size="lg" />
-              <div className="mt-2 font-bold text-slate-900">{selectedUser.name}</div>
-              <div className="text-xs text-slate-500">{selectedUser.email}</div>
-              <div className="mt-2"><Badge status={selectedUser.status} /></div>
-            </div>
-            <StatRow items={[
-              { label: 'Trips', value: selectedUser.trips },
-              { label: 'Trust Score', value: selectedUser.trustScore, color: selectedUser.trustScore >= 85 ? 'text-emerald-600' : 'text-amber-600' },
-            ]} />
-            <div className="mt-4 space-y-2 text-xs">
-              {[
-                { label: 'User ID', value: selectedUser.id },
-                { label: 'Location', value: selectedUser.location },
-                { label: 'Joined', value: selectedUser.joined },
-                { label: 'Verified', value: selectedUser.verified ? 'Yes' : 'No' },
-              ].map(r => (
-                <div key={r.label} className="flex justify-between items-center py-1.5 border-b border-slate-50">
-                  <span className="text-slate-500">{r.label}</span>
-                  <span className="font-semibold text-slate-800">{r.value}</span>
-                </div>
-              ))}
-            </div>
-          </Card>
-
-          <Card className="p-4">
-            <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Admin Actions</div>
-            <div className="grid grid-cols-2 gap-2">
-              <Button variant="warning" className="justify-center">Suspend</Button>
-              <Button variant="danger" className="justify-center">Ban User</Button>
-              <Button variant="secondary" className="justify-center">Reset Verify</Button>
-              <Button variant="secondary" className="justify-center">Send Notif</Button>
-              <Button variant="secondary" className="justify-center col-span-2">View Activity Log</Button>
-            </div>
-          </Card>
-
-          <Card className="p-4">
-            <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Travel Personality</div>
-            {['Adventure Seeker', 'Budget Traveler', 'Culture Enthusiast'].map((tag, i) => (
-              <span key={i} className="inline-block bg-violet-50 text-violet-700 text-xs font-semibold px-2.5 py-1 rounded-full mr-1.5 mb-1.5">{tag}</span>
-            ))}
-          </Card>
+    <section>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">User directory</h1>
+          <p className="mt-1 text-sm text-slate-600">Profile lookup and reason-required account suspension through an audited database action. Role assignment remains unavailable.</p>
         </div>
-      )}
-    </div>
+        <div className="flex items-end gap-2">
+          <label className="text-sm font-medium text-slate-700">
+            Search name, email, or ID
+            <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} className="mt-1 block w-72 max-w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+          </label>
+          <button type="button" disabled={loading} onClick={() => setRefreshKey((value) => value + 1)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50">Refresh</button>
+        </div>
+      </div>
+      {errorMessage && <p role="alert" className="mt-5 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">Could not load profiles: {errorMessage}</p>}
+      <div className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[980px] text-left text-sm">
+            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+              <tr><th className="px-4 py-3">Name / email</th><th className="px-4 py-3">Profile ID</th><th className="px-4 py-3">Role</th><th className="px-4 py-3">Account status</th><th className="px-4 py-3">Identity status</th><th className="px-4 py-3">Joined</th><th className="px-4 py-3">Action</th></tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {rows.map((profile) => (
+                <tr key={profile.id}>
+                  <td className="px-4 py-3"><p className="font-semibold text-slate-900">{profile.full_name || 'Unnamed profile'}</p><p className="mt-0.5 text-xs text-slate-500">{profile.email}</p></td>
+                  <td className="px-4 py-3 font-mono text-xs text-slate-600">{profile.id}</td>
+                  <td className="px-4 py-3">{profile.role}</td>
+                  <td className="px-4 py-3">{profile.account_status}</td>
+                  <td className="px-4 py-3">{profile.identity_verified ? 'Verified' : 'Not verified'}</td>
+                  <td className="px-4 py-3 text-slate-600">{new Date(profile.created_at).toLocaleDateString()}</td>
+                  <td className="px-4 py-3">
+                    <label className="sr-only" htmlFor={`account-reason-${profile.id}`}>Reason for account status change</label>
+                    <input id={`account-reason-${profile.id}`} value={reasons[profile.id] ?? ''} maxLength={1000} onChange={(event) => setReasons((current) => ({ ...current, [profile.id]: event.target.value }))} placeholder="Required reason" className="mb-2 w-40 rounded border border-slate-300 px-2 py-1.5 text-xs" />
+                    <button type="button" disabled={Boolean(workingId)} onClick={() => void setAccountStatus(profile, profile.account_status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE')} className={`block rounded px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50 ${profile.account_status === 'ACTIVE' ? 'border border-rose-300 text-rose-700' : 'bg-emerald-700 text-white'}`}>
+                      {workingId === profile.id ? 'Saving…' : profile.account_status === 'ACTIVE' ? 'Suspend account' : 'Reinstate account'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {!loading && rows.length === 0 && <tr><td colSpan={7} className="px-4 py-10 text-center text-slate-500">No matching profiles.</td></tr>}
+              {loading && <tr><td colSpan={7} className="px-4 py-10 text-center text-slate-500">Loading profiles…</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-xs text-slate-600">
+          <span>{total.toLocaleString()} matching profiles</span>
+          <div className="flex gap-2">
+            <button type="button" disabled={page === 0 || loading} onClick={() => setPage((value) => value - 1)} className="rounded border border-slate-300 px-3 py-1.5 disabled:opacity-40">Previous</button>
+            <button type="button" disabled={(page + 1) * pageSize >= total || loading} onClick={() => setPage((value) => value + 1)} className="rounded border border-slate-300 px-3 py-1.5 disabled:opacity-40">Next</button>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }

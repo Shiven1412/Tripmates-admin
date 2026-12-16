@@ -190,12 +190,6 @@ export function Icon({ name, className = '' }: { name: string; className?: strin
         <path d="M18 5h3v3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
       </>
     ),
-    'shield-check': (
-      <>
-        <path d="M12 3l7 3v6c0 4.5-2.8 7.7-7 9-4.2-1.3-7-4.5-7-9V6l7-3z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-        <path d="M9 12.5l2 2 4-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      </>
-    ),
     'flame': (
       <path d="M12 2c2 3 3 4.7 3 7a5 5 0 11-10 0c0-2.2 1-4.1 3-6.1.6-.7 1.6-.5 2 .2.8 1.4 1.1 2.5 2 4.9z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
     ),
