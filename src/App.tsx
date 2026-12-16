@@ -6,6 +6,7 @@ import { hasSupabaseConfig, supabase } from './lib/supabase';
 import { hasAdministratorRole } from './lib/adminAuthorization';
 
 const Audit = lazy(() => import('./pages/Audit'));
+const Agencies = lazy(() => import('./pages/Agencies'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Organizers = lazy(() => import('./pages/Organizers'));
 const OrganizerDetail = lazy(() => import('./pages/OrganizerDetail'));
@@ -134,6 +135,7 @@ export default function App() {
             <Route path="/verification" element={<Verification />} />
             <Route path="/organizers" element={<Organizers />} />
             <Route path="/organizers/:applicationId" element={<OrganizerDetail />} />
+            <Route path="/agencies" element={<Agencies />} />
             <Route path="/finance" element={<Operations kind="finance" />} />
             <Route path="/subscriptions" element={<Operations kind="subscriptions" />} />
             <Route path="/support" element={<Operations kind="support" />} />

@@ -6,6 +6,7 @@ const navigation = [
   { to: '/trips', label: 'Trips' },
   { to: '/verification', label: 'Identity review' },
   { to: '/organizers', label: 'Organizer applications' },
+  { to: '/agencies', label: 'Travel agencies' },
   { to: '/finance', label: 'Finance' },
   { to: '/subscriptions', label: 'Subscriptions' },
   { to: '/support', label: 'Support cases' },

@@ -6,6 +6,7 @@ type Summary = {
   trips: number;
   identityReviews: number;
   organizerApplications: number;
+  agencyApplications: number;
   supportCases: number;
   abuseReports: number;
   openDisputes: number;
@@ -23,16 +24,17 @@ export default function Dashboard() {
       return;
     }
     setLoading(true);
-    const [users, trips, identityReviews, organizerApplications, supportCases, abuseReports, openDisputes] = await Promise.all([
+    const [users, trips, identityReviews, organizerApplications, agencyApplications, supportCases, abuseReports, openDisputes] = await Promise.all([
       supabase.from('profiles').select('id', { count: 'exact', head: true }),
       supabase.from('trips').select('id', { count: 'exact', head: true }).in('status', ['OPEN', 'FULL']),
       supabase.from('identity_verifications').select('id', { count: 'exact', head: true }).eq('status', 'PENDING'),
       supabase.from('organizer_applications').select('id', { count: 'exact', head: true }).eq('status', 'PENDING'),
+      supabase.from('agency_applications').select('id', { count: 'exact', head: true }).eq('status', 'PENDING'),
       supabase.from('support_cases').select('id', { count: 'exact', head: true }).in('status', ['OPEN', 'IN_PROGRESS', 'WAITING_FOR_CUSTOMER']),
       supabase.from('abuse_reports').select('id', { count: 'exact', head: true }).in('status', ['OPEN', 'INVESTIGATING']),
       supabase.from('platform_disputes').select('id', { count: 'exact', head: true }).in('status', ['OPEN', 'INVESTIGATING', 'WAITING_FOR_EVIDENCE']),
     ]);
-    const failed = [users, trips, identityReviews, organizerApplications, supportCases, abuseReports, openDisputes].find((result) => result.error);
+    const failed = [users, trips, identityReviews, organizerApplications, agencyApplications, supportCases, abuseReports, openDisputes].find((result) => result.error);
     if (failed?.error) {
       setErrorMessage(failed.error.message);
       setSummary(null);
@@ -43,6 +45,7 @@ export default function Dashboard() {
         trips: trips.count ?? 0,
         identityReviews: identityReviews.count ?? 0,
         organizerApplications: organizerApplications.count ?? 0,
+        agencyApplications: agencyApplications.count ?? 0,
         supportCases: supportCases.count ?? 0,
         abuseReports: abuseReports.count ?? 0,
         openDisputes: openDisputes.count ?? 0,
@@ -71,6 +74,7 @@ export default function Dashboard() {
           <Metric label="Open/full trips" value={summary.trips} />
           <Metric label="Pending identity reviews" value={summary.identityReviews} />
           <Metric label="Pending organizer applications" value={summary.organizerApplications} />
+          <Metric label="Pending agency applications" value={summary.agencyApplications} />
           <Metric label="Active support cases" value={summary.supportCases} />
           <Metric label="Open abuse reports" value={summary.abuseReports} />
           <Metric label="Open disputes" value={summary.openDisputes} />

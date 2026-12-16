@@ -9,6 +9,7 @@ const mobileNavigation = [
   ['/trips', 'Trips'],
   ['/verification', 'Identity'],
   ['/organizers', 'Organizers'],
+  ['/agencies', 'Agencies'],
   ['/finance', 'Finance'],
   ['/subscriptions', 'Subscriptions'],
   ['/support', 'Support'],

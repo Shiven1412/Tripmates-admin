@@ -23,19 +23,23 @@ secrets.
 3. Review and apply the main repository migrations to staging in order:
    `20261027_prevent_client_privilege_escalation.sql`,
    `20261028_organizer_verification_workflows.sql`,
-   `20261029_admin_and_creator_entitlements.sql`, and
-   `20261030_operational_workflows.sql`, and
-   `20261031_customer_finance_actions.sql`.
+   `20261029_admin_and_creator_entitlements.sql`,
+   `20261030_operational_workflows.sql`,
+   `20261031_customer_finance_actions.sql`, and
+   `202612170001_beta_agencies_and_annual_entitlements.sql`.
 4. Run `supabase test db` in the main repository against the isolated staging
-   database, including both `admin_workflows.test.sql` and
-   `operational_workflows.test.sql`. The SQL tests require pgTAP and valid disposable Supabase
-   credentials; do not point them at production.
+   database, including `admin_workflows.test.sql`,
+   `operational_workflows.test.sql`, and `beta_entitlements.test.sql`. The SQL
+   tests require pgTAP and valid disposable Supabase credentials; do not point
+   them at production.
 5. Verify the policies on `profiles`, `trips`, `identity_verifications`,
-   `organizer_applications`, `admin_review_audit`, `admin_action_audit`,
+   `organizer_applications`, `agency_profiles`, `agency_applications`,
+   `user_blocks`, `admin_review_audit`, `admin_action_audit`,
    `support_cases`, `support_case_events`, `abuse_reports`, `platform_disputes`,
    `platform_risk_signals`, `creator_payment_orders`, and refund tables, and
-   the private `identity-verification` bucket. RLS policies are additive;
-   investigate any unexpected existing permissive policies.
+   the private `identity-verification` and `agency-verification` buckets.
+   RLS policies are additive; investigate any unexpected existing
+   permissive policies.
 6. Configure only the public environment variables in the admin Vercel
    project. Configure the admin HTTPS origin in Supabase Auth allowlists and
    OAuth providers. Do not assume cookies or `localStorage` are shared between
@@ -48,28 +52,13 @@ secrets.
    production approval before applying production migrations or promoting a
    deployment.
 
-## Razorpay staged setup
+## Beta billing gate
 
-Deploy `creator-checkout`, `verify-creator-payment`,
-`process-creator-refund`, and `razorpay-webhook` as Supabase Edge Functions.
-Configure `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
-`SUPABASE_SERVICE_ROLE_KEY`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`,
-`RAZORPAY_WEBHOOK_SECRET`, and comma-separated `ALLOWED_ORIGINS` as function
-secrets (Supabase project values may be predefined). Register the webhook URL
-with Razorpay for captured payments and refund status events. The webhook
-function does not use a user JWT; deploy it with JWT verification disabled
-only for that endpoint and rely on its HMAC signature check.
-
-The seeded `CREATOR_MONTHLY` plan is inactive at INR 0 and allows one
-publication per 30-day term as a placeholder. Do not activate it until the
-owner approves the price and entitlement. Then update the row through an
-owner-controlled database session and re-check the exact plan values before
-enabling checkout. This is a one-time checkout with manual renewal, not
-automatic recurring billing. Leave
-`CREATOR_REFUNDS_ENABLED` unset until the owner approves the refund policy.
-Test order creation, payment amount/currency/signature verification, duplicate
-webhook delivery, subscription activation, refund reservation, provider
-timeouts, and dashboard reconciliation in Razorpay test mode.
+Payment collection, checkout, renewals, and refund execution are out of scope
+for beta and must remain disabled. Leave `CREATOR_BILLING_ENABLED`,
+`VITE_CREATOR_BILLING_ENABLED`, and `CREATOR_REFUNDS_ENABLED` unset/false.
+The inactive plan/subscription records are groundwork only; do not deploy or
+configure payment-provider secrets for the beta.
 
 ## Build, deployment, and status checks
 

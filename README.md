@@ -13,18 +13,19 @@ boundary.
 - Reason-required trip archival through `public.moderate_trip`.
 - Identity document review using short-lived private Storage URLs.
 - Organizer application decisions through the audited review RPCs.
+- Agency application review, private signed document previews, beta
+  publishing-limit configuration, and suspension/reinstatement through
+  audited RPCs.
 - Read-only review and operational audit records.
 - Finance and creator subscription records, reasoned provider refund requests,
   support-case management, abuse report review, dispute intake/resolution, and
   advisory risk signal review. Risk signals never automatically restrict
   accounts.
 
-Paid checkout uses one-time Razorpay orders for a fixed-duration entitlement;
-automatic recurring billing is not implemented. Checkout stays unavailable
-until the owner approves plan price/entitlement, activates the plan, configures
-provider secrets, and verifies staging. Refund execution is separately gated
-until the owner approves the refund policy. Wallets, payouts, and payment
-processing for trip expenses remain unavailable.
+Billing, checkout, renewals, payment collection, and refund execution are
+disabled for the beta. Future plan and subscription records do not activate
+payment flows. Wallets, payouts, and payment processing for trip expenses
+remain unavailable.
 
 ## Local setup
 

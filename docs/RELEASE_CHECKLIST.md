@@ -3,33 +3,35 @@
 ## Release decision
 
 **NOT READY for production.** The SPA and policy/migration code have not been
-tested against a staging Supabase project. Checkout/refunds remain gated on
-owner-approved commercial terms, refund policy, secrets, and provider tests.
+tested against a staging Supabase project. Billing, checkout, and refund
+execution are disabled throughout the beta.
 
 ## Before staging acceptance
 
 - [ ] Confirm the shared Supabase project and authorized administrator
   provisioning process.
 - [ ] Take and verify a restorable backup of the staging database.
-- [ ] Review and apply all five ordered migrations from `User/supabase/migrations`.
+- [ ] Review and apply all six ordered migrations from `User/supabase/migrations`.
 - [ ] Run `supabase test db` against the isolated staging project, including
-  `admin_workflows.test.sql` and `operational_workflows.test.sql`; confirm RLS
-  denial, self-approval denial, moderation/case audit, reports, refunds,
-  drafts, repeated publishing, and rolling-window entitlement cases.
+  `admin_workflows.test.sql`, `operational_workflows.test.sql`, and
+  `beta_entitlements.test.sql`; confirm RLS denial, self-approval denial,
+  moderation/case audit, reports, drafts, annual organizer and configurable
+  agency allowances, deletion retention, suspension, and blocking.
 - [ ] Review all policies on profiles, trips, verification/application/audit
   tables, and Storage; RLS policies are additive.
 - [ ] Use synthetic identity documents to verify the private bucket and
   short-lived signed previews; test expiry and unauthorized access.
+- [ ] Submit a synthetic agency application and business-registration
+  document; test manual approval/rejection/resubmission and confirm the
+  agency-verification bucket and signed previews remain private.
 - [ ] Test admin sign-in, sign-out, restoration, expiry, ordinary-user denial,
   database errors, and each RPC from an authenticated browser.
-- [ ] Verify free publication allowance under concurrent requests, published
-  edits, draft save/edit, archive/republication, and 12-month rollover.
-- [ ] Keep `CREATOR_MONTHLY` inactive until price and publication entitlement
-  are owner-approved. Confirm subscriptions are 30-day one-time purchases with
-  manual renewal; auto-renew is not implemented.
-- [ ] Approve a refund policy before setting `CREATOR_REFUNDS_ENABLED=true`.
-  Test idempotent refund requests, amount caps, provider timeouts, webhook
-  verification, and manual reconciliation in Razorpay test mode.
+- [ ] Verify three organizer publications per calendar year and the configured
+  agency beta allowance under concurrent requests, published edits, draft
+  save/edit, deletion, and calendar-year boundary cases.
+- [ ] Keep billing, checkout, renewals, payment collection, and refund
+  execution disabled for beta. Leave `CREATOR_BILLING_ENABLED`,
+  `VITE_CREATOR_BILLING_ENABLED`, and `CREATOR_REFUNDS_ENABLED` unset/false.
 - [ ] Deploy Edge Functions with secrets and exact `ALLOWED_ORIGINS`. Never
   place service-role or Razorpay secrets in browser variables.
 - [ ] Verify user support/report submission, customer-only case visibility,
@@ -64,13 +66,15 @@ owner-approved commercial terms, refund policy, secrets, and provider tests.
 
 ## Local validation
 
-- Admin: `npm run test` (1 test), `npm run typecheck`, `npm run build`, and
-  `npm audit --audit-level=low` passed; the audit reported zero vulnerabilities.
-- Main app: `npm test` (7 tests), `npx tsc --noEmit`, `npm run build`, and
-  `npm audit --audit-level=low` passed; the audit reported zero
-  vulnerabilities. The main Vite build still reports a `__dirname`
-  config-loader warning, a large-chunk warning, and an ineffective
-  dynamic-import warning.
-- `git diff --check` passed in both repositories.
-- These local checks do not verify SQL execution, RLS/Storage behavior,
-  concurrent publishing, Supabase Auth configuration, staging, or production.
+- Admin: `npm run test` (1 test), `npm run typecheck`, and `npm run build`
+  passed.
+- Main app: `npm test` (7 tests), `npx tsc --noEmit`, and `npm run build`
+  passed. The build reports existing Vite config-loader, large-chunk, and
+  ineffective dynamic-import warnings.
+- `git diff --check` passed in both repositories; Git emitted line-ending
+  normalization warnings. `npm audit` and a dedicated lint command were not
+  run; neither package exposes a lint script.
+- SQL migration execution and pgTAP integration testing were not run because
+  Supabase CLI, `psql`, and an isolated staging database were unavailable.
+  These local checks do not verify RLS/Storage behavior, concurrent
+  publishing, Supabase Auth configuration, staging, or production.
